@@ -1,3 +1,4 @@
+
 import {
   BrowserRouter,
   Routes,
@@ -7,36 +8,23 @@ import {
 import { AppLayout } from '@/layouts/AppLayout';
 import { LoginPage } from '@/pages/LoginPage';
 import { DashboardPage } from '@/pages/DashboardPage';
-import { ProtectedRoute } from './ProtectRoute';
 import { DietFoodPage } from '@/pages/DietFood';
+import { SettingsPage } from '@/pages/SettingsPage';
+import { StatsPage } from '@/pages/StatsPage';
+
+import { ProtectedRoute } from './ProtectRoute';
 
 export function Router() {
   return (
     <BrowserRouter>
       <Routes>
-
+        {/* Rota pública */}
         <Route
           path="/login"
           element={<LoginPage />}
         />
 
-        <Route
-          element={
-            <ProtectedRoute>
-              <AppLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route
-            path="/foods"
-            element={<DietFoodPage />}
-        
-          />
-
-        </Route>
-
-       
-
+        {/* Rotas protegidas */}
         <Route
           element={
             <ProtectedRoute>
@@ -51,8 +39,21 @@ export function Router() {
             }
           />
 
-        </Route>
+          <Route
+            path="/foods"
+            element={<DietFoodPage />}
+          />
 
+          <Route
+            path="/settings"
+            element={<SettingsPage />}
+          />
+
+          <Route
+            path="/stats"
+            element={<StatsPage />}
+          />
+        </Route>
       </Routes>
     </BrowserRouter>
   );

@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useMemo } from 'react';
 import { AddMealCard } from '@/components/cards/AddMealCard';
 import { TotalMealsCard } from '@/components/cards/TotalMealsCard';
@@ -8,37 +9,28 @@ import { MealsList } from '@/components/meals/MealsList';
 import { MealsTable } from '@/components/meals/MealsTable';
 import { AddMealModal } from '@/components/modal/AddMealModal';
 import { useAuth } from '@/context/AuthContext';
-import { Meal } from '@/types/mealSummary';
+import type { Meal } from '@/types/mealSummary';
 import { api } from '@/lib/api';
-
-import {
-  //MACRO_SUMMARY,
-  //MEALS_SUMMARY,
-  // RECENT_MEALS,
-  // SAMPLE_MEAL_ITEMS,
-} from '@/data/mockData';
+import { getHealthData } from '@/services/healthDataService';
+import { deleteMeal } from '@/services/mealService';
 import { useMealModal } from '@/hooks/useMealModal';
 
 interface DashboardPageProps {
   drawerId: string;
 }
 
-//const MODAL_MACROS = {
-//  carbs: 0,
-//  proteins: 0,
-//  fats: 0,
-//  calories: 0,
-//};
-
 export function DashboardPage({ drawerId }: DashboardPageProps) {
   const { user } = useAuth();
-  if (!user){
-    return <></>
-  }
   const modal = useMealModal();
 
   const [meals, setMeals] = useState<Meal[]>([]);
   const [loading, setLoading] = useState(true);
+  const [caloriesGoal, setCaloriesGoal] = useState(0);
+
+  const [selectedMealForActions, setSelectedMealForActions] =
+    useState<Meal | null>(null);
+
+  const [isDeletingMeal, setIsDeletingMeal] = useState(false);
 
   async function loadMeals() {
     try {
@@ -51,6 +43,19 @@ export function DashboardPage({ drawerId }: DashboardPageProps) {
 
   useEffect(() => {
     loadMeals();
+  }, []);
+
+  useEffect(() => {
+    async function loadHealthData() {
+      try {
+        const data = await getHealthData();
+        setCaloriesGoal(data.targetDietDaily ?? 0);
+      } catch {
+        setCaloriesGoal(0);
+      }
+    }
+
+    loadHealthData();
   }, []);
 
   const mealsSummary = useMemo(() => {
@@ -86,35 +91,87 @@ export function DashboardPage({ drawerId }: DashboardPageProps) {
 
   const macroSummary = useMemo(() => {
     const today = new Date();
-    return meals.filter((meal) => {
-      const date = new Date(meal.eatTime);
-      return (
-        date.getDay() === today.getDay() &&
-        date.getMonth() === today.getMonth() &&
-        date.getFullYear() === today.getFullYear()
+
+    return meals
+      .filter((meal) => {
+        const date = new Date(meal.eatTime);
+
+        return (
+          date.getDate() === today.getDate() &&
+          date.getMonth() === today.getMonth() &&
+          date.getFullYear() === today.getFullYear()
+        );
+      })
+      .reduce(
+        (acc, meal) => {
+          acc.carbs += meal.totals.carbs;
+          acc.proteins += meal.totals.proteins;
+          acc.fats += meal.totals.fats;
+          acc.calories += meal.totals.calories;
+
+          return acc;
+        },
+        {
+          carbs: 0,
+          proteins: 0,
+          fats: 0,
+          calories: 0,
+          caloriesGoal,
+        },
       );
-    }).reduce(
-      (acc, meal) => {
-        acc.carbs += meal.totals.carbs;
-        acc.proteins += meal.totals.proteins;
-        acc.fats += meal.totals.fats;
-        acc.calories += meal.totals.calories;
+  }, [meals, caloriesGoal]);
 
-        return acc;
-      },
-      {
-        carbs: 0,
-        proteins: 0,
-        fats: 0,
-        calories: 0,
+  function handleMealActionClick(meal: Meal) {
+    setSelectedMealForActions(meal);
+  }
 
-        caloriesGoal: 1000, //ainda não veio do banco de dados
-      },
+  function handleEditSelectedMeal() {
+    if (!selectedMealForActions) return;
+
+    modal.openForEdit(selectedMealForActions);
+    setSelectedMealForActions(null);
+  }
+
+  async function handleDeleteSelectedMeal() {
+    const mealToDelete = selectedMealForActions;
+
+    if (!mealToDelete || isDeletingMeal) return;
+
+    const confirmed = window.confirm(
+      `Deseja realmente excluir a refeição "${mealToDelete.name}"?`,
     );
-  }, [meals]);
 
+    if (!confirmed) return;
 
-  if (loading) {
+    setIsDeletingMeal(true);
+
+    try {
+      await deleteMeal(mealToDelete.id);
+    } catch (error) {
+      console.error('Erro ao excluir refeição:', error);
+
+      alert(
+        'Não foi possível excluir a refeição. Tente novamente.',
+      );
+
+      setIsDeletingMeal(false);
+      return;
+    }
+
+    setIsDeletingMeal(false);
+    setSelectedMealForActions(null);
+
+    try {
+      await loadMeals();
+    } catch (error) {
+      console.error('Erro ao atualizar a lista de refeições:', error);
+      alert(
+        'A refeição foi excluída, mas não foi possível atualizar a lista.',
+      );
+    }
+  }
+
+  if (!user || loading) {
     return (
       <div className="flex items-center justify-center w-full h-full">
         <span className="text-gray-500">Carregando...</span>
@@ -138,15 +195,86 @@ export function DashboardPage({ drawerId }: DashboardPageProps) {
           <AddMealCard onSelectCategory={modal.openWith} />
         </div>
 
-        <MealsTable meals={meals} />
-        <MealsList meals={meals} />
+        <MealsTable
+          meals={meals}
+          onActionClick={handleMealActionClick}
+        />
+
+        <MealsList
+          meals={meals}
+          onActionClick={handleMealActionClick}
+        />
       </div>
 
       <MealFab onSelectCategory={modal.openWith} />
 
+      {/* Menu de ações da refeição */}
+      {selectedMealForActions && (
+        <div
+          className="modal modal-open"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="meal-actions-title"
+        >
+          <div className="modal-box max-w-md">
+            <h3
+              id="meal-actions-title"
+              className="font-bold text-xl"
+            >
+              Ações da refeição
+            </h3>
+
+            <p className="text-base-content/70 mt-2">
+              {selectedMealForActions.name}
+            </p>
+
+            <div className="flex flex-col gap-3 mt-6">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={handleEditSelectedMeal}
+                disabled={isDeletingMeal}
+              >
+                Editar refeição
+              </button>
+
+              <button
+                type="button"
+                className="btn btn-error btn-outline"
+                onClick={handleDeleteSelectedMeal}
+                disabled={isDeletingMeal}
+              >
+                {isDeletingMeal
+                  ? 'Excluindo...'
+                  : 'Excluir refeição'}
+              </button>
+
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => setSelectedMealForActions(null)}
+                disabled={isDeletingMeal}
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="modal-backdrop"
+            onClick={() => setSelectedMealForActions(null)}
+            disabled={isDeletingMeal}
+          >
+            Fechar
+          </button>
+        </div>
+      )}
+
       <AddMealModal
         open={modal.open}
         typeMeal={modal.selectedCategory}
+        mealToEdit={modal.selectedMeal}
         onClose={modal.close}
         onSave={modal.close}
         onMealCreated={loadMeals}

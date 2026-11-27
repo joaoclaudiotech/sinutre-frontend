@@ -1,3 +1,4 @@
+
 import { Plus, X } from '@phosphor-icons/react';
 import { MEAL_CATEGORIES } from '@/constants/mealCategories';
 import type { MealCategory } from '@/types/meal';
@@ -8,7 +9,7 @@ interface MealFabProps {
 
 export function MealFab({ onSelectCategory }: MealFabProps) {
   return (
-    <div className="fab fab-flower lg:hidden">
+    <div className="fab fab-flower">
       <div
         tabIndex={0}
         role="button"
@@ -24,8 +25,9 @@ export function MealFab({ onSelectCategory }: MealFabProps) {
         </span>
       </div>
 
-      {MEAL_CATEGORIES.map(category => {
+      {MEAL_CATEGORIES.map((category) => {
         const Icon = category.Icon;
+
         return (
           <button
             key={category.id}

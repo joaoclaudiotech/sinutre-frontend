@@ -1,3 +1,4 @@
+
 import { api } from '@/lib/api';
 import { Food } from '@/types/food';
 
@@ -9,23 +10,27 @@ export async function getFoods() {
 export async function createFood(
   food: Omit<Food, 'id'>,
 ) {
-  const response = await api.post(
-    '/foods',
-    food,
-  );
-
+  const response = await api.post('/foods', food);
   return response.data;
 }
 
-export async function searchFoods(
-  search: string,
+export async function updateFood(
+  id: number,
+  food: Omit<Food, 'id'>,
 ) {
+  const response = await api.put(`/foods/${id}`, food);
+  return response.data;
+}
+
+export async function deleteFood(id: number) {
+  const response = await api.delete(`/foods/${id}`);
+  return response.data;
+}
+
+export async function searchFoods(search: string) {
   const response = await api.get('/foods', {
-    params: {
-      search,
-    },
+    params: { search },
   });
 
- return response.data;
-
+  return response.data;
 }
