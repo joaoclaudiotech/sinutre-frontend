@@ -2,6 +2,7 @@ import { DotsThreeVertical } from '@phosphor-icons/react';
 import { MEAL_CATEGORY_BY_ID } from '@/constants/mealCategories';
 import type { Meal } from '@/types/mealSummary';
 import { formatDate } from '@/utils/date';
+import { formatDecimal } from '@/utils/number';
 
 interface MealListItemProps {
   meal: Meal;
@@ -18,14 +19,19 @@ export function MealListItem({ meal, onActionClick }: MealListItemProps) {
         <div className="bg-primary/10 text-primary rounded-full p-2">
           <Icon size={20} />
         </div>
+
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-sm">{category.label}</p>
           <p className="font-semibold text-sm">{meal.name}</p>
-          <p className="text-xs text-base-content/50">{formatDate(meal.eatTime)}</p>
+          <p className="text-xs text-base-content/50">
+            {formatDate(meal.eatTime)}
+          </p>
         </div>
+
         <span className="badge badge-primary badge-outline badge-sm">
-          {meal.totals.calories} kcal
+          {formatDecimal(meal.totals.calories)} kcal
         </span>
+
         <button
           type="button"
           onClick={() => onActionClick?.(meal)}
